@@ -1,0 +1,133 @@
+services:
+  # Base de Datos Centralizada
+  postgres:
+    image: postgres:16-alpine
+    container_name: lingo-postgres
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: Password01
+      POSTGRES_DB: lingo_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - lingo-network
+
+  # Cache y Lista Negra de Tokens
+  redis:
+    image: redis:7-alpine
+    container_name: lingo-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - lingo-network
+
+  # Broker de Mensajes
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: lingo-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - lingo-network
+
+  # === KONG API GATEWAY ===
+  kong:
+    image: kong:3.9
+    container_name: lingo-kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /usr/local/kong/declarative/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001, 0.0.0.0:8444 ssl
+      KONG_USER: root
+      # 1. Habilitar plugins nativos + tu plugin personalizado
+      KONG_PLUGINS: "bundled,redis-audio-event"
+      # 2. Indicar a Lua dónde buscar la carpeta de plugins custom
+      KONG_LUA_PACKAGE_PATH: "/usr/local/share/lua/5.1/?.lua;;"
+    volumes:
+      - ./microservices/api-gateway/kong.yml:/usr/local/kong/declarative/kong.yml
+      # 3. Montar la carpeta exacta donde está el plugin
+      - ./microservices/api-gateway/plugins/redis-audio-event:/usr/local/share/lua/5.1/kong/plugins/redis-audio-event
+    ports:
+      - "8000:8000"
+      - "8443:8443"
+      - "8001:8001"
+      - "8444:8444"
+    networks:
+      - lingo-network
+    depends_on:
+      - redis
+
+  # === MICROSERVICIO AUDIO PROCESSOR ===
+  audio-processor:
+      build:
+        context: ./microservices/audio-processor
+        dockerfile: Dockerfile
+      container_name: lingo-audio-processor
+      environment:
+        REDIS_HOST: lingo-redis # Nombre del servicio/contenedor de Redis
+        REDIS_PORT: 6379
+        REDIS_QUEUE: audio_processing_queue
+        GEMINI_API_KEY: "AIzaSyCzvKoa7_8WP17VDC4ps4ZCtwEV8qfN3jk"
+        PYTHONUNBUFFERED: 1
+      networks:
+        - lingo-network
+      depends_on:
+        - redis
+        - rabbitmq
+  # Your Go microservice configuration
+  text-verify-service:
+    build:
+      context: ./microservices/text-verify
+      dockerfile: Dockerfile
+    container_name: text-verify-service
+    environment:
+      - OPENROUTER_API_KEY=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
+      - RABBITMQ_URL=amqp://guest:guest@lingo-rabbitmq:5672/
+      # Zscaler re-signs outbound TLS; trust its root instead of the bundled one.
+      - SSL_CERT_FILE=/etc/ssl/certs/zscaler-root.crt
+    volumes:
+      - ${HOME}/.lingo-certs/zscaler-root.crt:/etc/ssl/certs/zscaler-root.crt:ro
+    depends_on:
+      - rabbitmq
+    networks:
+      - lingo-network
+  # === MICROSERVICIO RUST TEACHER CHALLENGE ===
+  grammar-coach-service:
+    build:
+      context: ./microservices/grammar-coach
+      dockerfile: Dockerfile
+    container_name: grammar-coach-service
+    environment:
+      - OPENROUTER_API_KEY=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
+      - RABBITMQ_URL=amqp://guest:guest@lingo-rabbitmq:5672/%2f
+      - SSL_CERT_FILE=/etc/ssl/certs/zscaler-root.crt
+    volumes:
+      - ${HOME}/.lingo-certs/zscaler-root.crt:/etc/ssl/certs/zscaler-root.crt:ro
+    depends_on:
+      - rabbitmq
+    networks:
+      - lingo-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+
+networks:
+  lingo-network:
+    driver: bridge

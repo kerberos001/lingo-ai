@@ -1,0 +1,39 @@
+_format_version: "3.0"
+
+services:
+  - name: audio-service
+    url: http://audio-processor:8000
+    routes:
+      - name: upload-audio-route
+        paths:
+          - /api/v1/process-audio
+        methods:
+          - POST
+          - OPTIONS # Necesario para la petición preflight del navegador
+        plugins:
+          # Plugin de Redis para procesar el evento
+          - name: redis-audio-event
+            config:
+              redis_host: "lingo-redis"
+              redis_port: 6379
+              redis_queue: "audio_processing_queue"
+          # Plugin CORS para permitir peticiones desde Next.js
+          - name: cors
+            config:
+              origins:
+                - "http://localhost:3000"
+              methods:
+                - GET
+                - POST
+                - OPTIONS
+              headers:
+                - Accept
+                - Accept-Version
+                - Content-Length
+                - Content-Type
+                - Authorization
+                - x-job-id
+              exposed_headers:
+                - x-job-id
+              credentials: true
+              max_age: 3600

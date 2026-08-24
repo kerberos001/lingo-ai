@@ -1,0 +1,40 @@
+[package]
+name          = "amq-protocol-tcp"
+version       = "7.2.3"
+edition       = "2021"
+authors       = ["Marc-Antoine Perennou <%arc-Antoine@Perennou.com>"]
+description   = "AMQP URI TCP connection handling"
+repository    = "https://github.com/amqp-rs/amq-protocol"
+documentation = "https://docs.rs/amq-protocol-tcp"
+keywords      = ["amqp","rabbitmq","protocol"]
+categories    = ["api-bindings","network-programming"]
+license       = "BSD-2-Clause"
+rust-version  = "1.63.0"
+
+[lib]
+name = "amq_protocol_tcp"
+
+[features]
+default                   = ["rustls"]
+native-tls                = ["tcp-stream/native-tls"]
+openssl                   = ["tcp-stream/openssl"]
+rustls                    = ["rustls-native-certs"]
+rustls-native-certs       = ["tcp-stream/rustls-native-certs", "rustls-connector"]
+rustls-webpki-roots-certs = ["tcp-stream/rustls-webpki-roots-certs", "rustls-connector"]
+rustls-connector          = ["tcp-stream/rustls-connector"]
+vendored-openssl          = ["tcp-stream/vendored-openssl"]
+
+[dependencies.amq-protocol-uri]
+version = "=7.2.3"
+path    = "../uri"
+
+[dependencies.tcp-stream]
+version          = "^0.28"
+default-features = false
+
+[dependencies.tracing]
+version          = "^0.1"
+default-features = false
+
+[badges]
+maintenance = { status = "actively-developed" }

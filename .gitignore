@@ -1,0 +1,59 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Env and secrets (never commit keys or local TLS certs)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+**/*.crt
+
+# Logs and temp
+*.log
+tmp/
+temp/
+.cache/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel/
+*.tsbuildinfo
+
+# Go local build artifacts
+*.exe
+*.test
+*.out
+
+# Rust local build
+**/target/
+
+# Docker leftovers
+*.pid
+
+# Note: microservices/text-verify/vendor and microservices/grammar-coach/vendor
+# are committed on purpose. Images build offline because Docker cannot fetch
+# Go/Cargo modules through corporate TLS interception (Zscaler).
